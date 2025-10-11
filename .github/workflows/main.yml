@@ -1,0 +1,51 @@
+name: Windows Cloud PC - RealVNC (Optimized)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Start Building...
+    runs-on: windows-latest
+    timeout-minutes: 10080  # Máximo de 7 dias
+
+    steps:
+      - name: Downloading & Installing Essentials
+        run: |
+          # Baixa o script para instalar RealVNC e outros componentes
+          Invoke-WebRequest -Uri "https://www.dropbox.com/scl/fi/abc123/InstallRealVNC.bat?dl=1" -OutFile "InstallRealVNC.bat"
+          # Executa o script de instalação
+          cmd /c InstallRealVNC.bat
+
+      - name: Start RealVNC Server
+        run: |
+          # Verifica se o VNC Server está instalado e inicia o serviço
+          if (Get-Service -Name "VNCServer" -ErrorAction SilentlyContinue) {
+            Start-Service -Name "VNCServer"
+            Write-Host "VNC Server iniciado com sucesso."
+          } else {
+            Write-Host "VNC Server não encontrado. Verifique a instalação."
+          }
+
+      - name: Monitor and Restart RealVNC if Needed
+        run: |
+          # Monitora o VNC Server e reinicia se necessário
+          while ($true) {
+            $process = Get-Process -Name "vncserver" -ErrorAction SilentlyContinue
+            if (-not $process) {
+              Write-Host "VNC Server não está rodando, reiniciando..."
+              Start-Service -Name "VNCServer"
+            }
+            Start-Sleep -Seconds 300  # Verifica a cada 5 minutos
+          }
+
+      - name: Time Counter (Long Running Task)
+        run: |
+          # Mantém a máquina ativa por 7 dias
+          Start-Sleep -Seconds 604800
+
+      - name: Clean Up Temporary Files
+        if: success()
+        run: |
+          Remove-Item InstallRealVNC.bat -Force
+          Write-Host "Limpeza completa."
